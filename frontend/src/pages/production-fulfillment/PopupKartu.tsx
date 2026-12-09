@@ -1163,7 +1163,7 @@ export function IsiPopup({
     // dihapus dari ketiga panel — pemisahnya celah antar panel + kontras
     // putih panel atas papan yang redup di belakangnya, bukan garis.
     <div className="flex min-h-0 flex-1 gap-3 px-3 pb-3 pt-0 sm:gap-4 sm:px-4 sm:pb-4 sm:pt-0">
-      <section className="scroll-rapi min-h-0 w-[17%] shrink-0 overflow-y-auto rounded-xl bg-background px-4 py-4 sm:px-6 sm:py-5">
+      <section className="flex min-h-0 w-[23%] min-w-[290px] max-w-[410px] shrink-0 flex-col overflow-hidden rounded-xl bg-background p-4">
           <PanelProduk
             kartu={kartu}
             bisaEdit={bisaEdit}
@@ -1508,44 +1508,35 @@ function PanelProduk({
     KATEGORI_VENDOR[sumber === 'whitelabel' ? 'white_label' : 'production'] ?? [];
 
   return (
-    <aside className="w-full space-y-4">
-      {/*
-        Judul panel 1 (permintaan fany 2026-10-30): workcode pindah ke sini
-        dari baris kedua header — panel 2 ("Color & Size …") dan panel 3
-        ("Discussion") sudah punya judul masing-masing. Gaya disamakan
-        dengan JudulSeksi (text-sm semibold), tapi tetap mono karena ini
-        kode; `break-all` supaya kode panjang melipat, bukan meluber, di
-        panel yang sempit.
-      */}
-      <h3 className="break-all font-mono text-sm font-semibold">{kartu.workcode}</h3>
-      <div className="relative aspect-[4/5] overflow-hidden rounded-lg border bg-muted">
+    <aside className="flex h-full min-h-0 w-full flex-1 flex-col gap-3 [container-type:size]">
+      <div className="relative mx-auto aspect-[9/16] w-[min(100cqw,calc((100cqh_-_120px)*9/16))] max-w-full shrink-0 overflow-hidden rounded-lg border bg-muted">
         {/* Foto dummy — lihat komentar panel di atas. */}
         <div aria-hidden className="absolute inset-0 bg-gradient-to-br from-stone-300 via-stone-200 to-stone-400" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-3 pb-3 pt-12">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent px-3 pb-3 pt-12">
           <div className="text-base font-bold leading-tight text-white">{kartu.productName}</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {skuProduk && (
-              <span className="rounded-full border border-white/40 bg-white/15 px-2 py-0.5 font-mono text-xs font-medium text-white">
+              <span className="inline-flex items-center rounded-full border border-white/35 bg-white/15 px-2 py-0.5 font-mono text-[11px] leading-4 font-medium text-white backdrop-blur-md">
                 {skuProduk}
               </span>
             )}
             {kartu.brand && (
-              <span className="rounded-full border border-white/40 bg-white/15 px-2 py-0.5 text-xs font-medium text-white">
+              <span className="inline-flex items-center rounded-full border border-white/35 bg-white/15 px-2 py-0.5 font-mono text-[11px] leading-4 font-medium text-white backdrop-blur-md">
                 {kartu.brand}
               </span>
             )}
-            {detail.kategori && (
-              <span className="rounded-full border border-white/40 bg-white/15 px-2 py-0.5 text-xs font-medium text-white">
-                {detail.kategori}
+            {kartu.workcode && (
+              <span className="inline-flex max-w-full items-center break-all rounded-full border border-white/35 bg-white/15 px-2 py-0.5 font-mono text-[11px] leading-4 font-medium text-white backdrop-blur-md">
+                {kartu.workcode}
               </span>
             )}
           </div>
         </div>
       </div>
 
-      <div className="space-y-3">
-        <div className="space-y-1.5">
-          <div className="text-[11px] text-muted-foreground">Vendor</div>
+      <div className="grid shrink-0 grid-cols-2 gap-x-2.5 gap-y-2.5">
+        <div className="min-w-0 space-y-1">
+          <div className="text-[11px] leading-none text-muted-foreground">Vendor</div>
           <Select
             value={kartu.namaVendor}
             onValueChange={(v) => {
@@ -1555,7 +1546,7 @@ function PanelProduk({
             }}
             disabled={!bisaEdit}
           >
-            <SelectTrigger aria-label="Pilih vendor">
+            <SelectTrigger className="w-full" aria-label="Pilih vendor">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1568,8 +1559,8 @@ function PanelProduk({
           </Select>
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[11px] text-muted-foreground">Kategori Vendor</div>
+        <div className="min-w-0 space-y-1">
+          <div className="text-[11px] leading-none text-muted-foreground">Kategori Vendor</div>
           {vendorDikenal ? (
             <Input readOnly value={kartu.kategoriVendor} aria-label="Kategori vendor" />
           ) : (
@@ -1580,7 +1571,7 @@ function PanelProduk({
               }}
               disabled={!bisaEdit}
             >
-              <SelectTrigger aria-label="Pilih kategori vendor">
+              <SelectTrigger className="w-full" aria-label="Pilih kategori vendor">
                 <SelectValue placeholder="Pilih kategori" />
               </SelectTrigger>
               <SelectContent>
@@ -1594,13 +1585,13 @@ function PanelProduk({
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[11px] text-muted-foreground">Tanggal</div>
+        <div className="min-w-0 space-y-1">
+          <div className="text-[11px] leading-none text-muted-foreground">Tanggal</div>
           <Input readOnly value={kartu.dateRequest} aria-label="Tanggal" />
         </div>
 
-        <div className="space-y-1.5">
-          <div className="text-[11px] text-muted-foreground">Dibuat oleh</div>
+        <div className="min-w-0 space-y-1">
+          <div className="text-[11px] leading-none text-muted-foreground">Dibuat oleh</div>
           <Input readOnly value={detail.dibuatOleh} aria-label="Dibuat oleh" />
         </div>
       </div>

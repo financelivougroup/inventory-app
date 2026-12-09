@@ -254,6 +254,32 @@ export function BadgeSiap({ ringkas }: { ringkas: RingkasanBahan }) {
   );
 }
 
+/**
+ * Badge warna untuk label brand di pojok kanan atas kartu kanban.
+ * Menggunakan `<span>` (bukan `<div>`) karena kartu adalah elemen `<button>`.
+ */
+export function BadgeBrand({ brand }: { brand: string }) {
+  if (!brand) return null;
+  const kunci = brand.trim().toUpperCase();
+  const warna =
+    kunci === 'LIVOU'
+      ? 'border-rose-200 bg-rose-100 text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/70 dark:text-rose-200'
+      : kunci === 'CASSCA'
+        ? 'border-indigo-200 bg-indigo-100/80 text-indigo-900 dark:border-indigo-800/60 dark:bg-indigo-950/70 dark:text-indigo-200'
+        : 'border-border bg-secondary text-secondary-foreground';
+
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-[10px] leading-tight font-semibold tracking-wide uppercase',
+        warna
+      )}
+    >
+      {brand}
+    </span>
+  );
+}
+
 function IsiKartu({
   kartu,
   stageId,
@@ -277,7 +303,7 @@ function IsiKartu({
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="text-sm leading-tight font-semibold">{kartu.productName}</span>
         </span>
-        <span className="shrink-0 text-[11px] text-muted-foreground">{kartu.brand}</span>
+        <BadgeBrand brand={kartu.brand} />
       </div>
 
       <div className="font-mono text-[11px] leading-tight break-all text-muted-foreground">
