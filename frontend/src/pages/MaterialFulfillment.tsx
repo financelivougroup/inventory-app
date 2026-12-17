@@ -1,5 +1,22 @@
 import { useMemo, useState } from 'react';
+import { ListFilter, Search, SlidersHorizontal } from 'lucide-react';
 import TabelPratinjau, { type KolomPratinjau } from '@/components/TabelPratinjau';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PapanPo, { type StatePapanPo } from './material-fulfillment/PapanPo';
 import FormPoBaru from './material-fulfillment/FormPoBaru';
@@ -161,6 +178,20 @@ export default function MaterialFulfillment({
   const [baru, setBaru] = useState<KartuPo[]>(kartuAwal);
   const [formTerbuka, setFormTerbuka] = useState(false);
 
+  // Cari + filter PAPAN (permintaan pemilik 2026-12-01: samakan papan ini
+  // dengan papan Production Fulfillment): teks cari, vendor, dan kategori.
+  // Filter multi-pilih per dimensi, seperti filter di papan Production.
+  // Berlaku HANYA di papan — tab "Daftar PO" punya cari + filter kolomnya
+  // sendiri di TabelPratinjau, dan di Production pun filternya hanya
+  // menyaring papan.
+  const [cari, setCari] = useState('');
+  const [vendorFilter, setVendorFilter] = useState<string[]>([]);
+  const [kategoriFilter, setKategoriFilter] = useState<string[]>([]);
+  const jumlahFilterAktif = vendorFilter.length + kategoriFilter.length;
+  const filterAktif = cari.trim() !== '' || jumlahFilterAktif > 0;
+  const alihFilter = (daftar: string[], nilai: string) =>
+    daftar.includes(nilai) ? daftar.filter((v) => v !== nilai) : [...daftar, nilai];
+
   // Kartu effektif = bawaan + hasil form + hasil suntingan popup. Dipakai kedua
   // tab, jadi mengedit harga di popup langsung mengubah angka di tabel juga.
   //
@@ -267,8 +298,44 @@ export default function MaterialFulfillment({
     [semua, pindah, datang]
   );
 
-  const kategoriLabel = (r: BarisPo) =>
-    r.kategori === 'kain' ? 'Kain' : r.kategori === 'cmt_cost' ? 'Product Fulfillment' : 'Aksesoris';
+  // SATU definisi label kategori: dipakai kolom tabel, filter papan, dan
+  // pilihan filter — jangan ditulis ulang per tempat (pelajaran labelStage:
+  // salinan kedua yang diperiksa test akan hijau walau aslinya berubah).
+  const labelKategori = (kategori: KartuPo['kategori']) =>
+    kategori === 'kain' ? 'Kain' : kategori === 'cmt_cost' ? 'Product Fulfillment' : 'Aksesoris';
+
+  const kategoriLabel = (r: BarisPo) => labelKategori(r.kategori);
+
+  /** Pilihan filter kategori — labelnya dipakai langsung sebagai nilai filter. */
+  const PILIHAN_KATEGORI = ['Kain', 'Aksesoris', 'Product Fulfillment'];
+
+  const daftarVendor = useMemo(
+    () => [...new Set(semua.map((k) => k.vendor).filter((v) => v.trim() !== ''))].sort((a, b) => a.localeCompare(b, 'id')),
+    [semua]
+  );
+
+  // Kartu yang tampil di papan setelah cari/filter. Diturunkan dari `semua`,
+  // jadi kartu hasil form ikut tersaring dengan aturan yang sama — bukan
+  // daftar terpisah. Popup membaca kartu dari daftar ini juga; itu aman
+  // karena toolbar tidak bisa disentuh selagi popup terbuka (modal).
+  const tersaring = useMemo(() => {
+    const kataKunci = cari.trim().toLowerCase();
+    return semua.filter((k) => {
+      if (vendorFilter.length > 0 && !vendorFilter.includes(k.vendor)) return false;
+      if (kategoriFilter.length > 0 && !kategoriFilter.includes(labelKategori(k.kategori)))
+        return false;
+      if (kataKunci === '') return true;
+      const teks = [
+        k.noPo,
+        k.vendor,
+        ...k.workcodes,
+        ...k.items.map((b) => (b.varian ? `${b.nama} ${b.varian}` : b.nama)),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return teks.includes(kataKunci);
+    });
+  }, [semua, cari, vendorFilter, kategoriFilter]);
 
   const columns = useMemo<KolomPratinjau<BarisPo>[]>(
     () => [
@@ -331,37 +398,140 @@ export default function MaterialFulfillment({
 
   return (
     <div className="space-y-4">
-      {/* Banner "belum terhubung ke database" DIHAPUS dari papan ini
-          (fany 2026-11-10): deskripsi panjang bikin tampilan tidak bersih.
-          Komponen BannerPratinjau-nya sendiri tetap ada untuk halaman lain. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Material Fulfillment</h1>
-          <p className="text-sm text-muted-foreground">
-            Pembelian material per vendor — satu kartu untuk satu PO
-          </p>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {PAPAN_PO.length} tahap • {semua.length} PO
-          {/* Angka ini bukan lagi "contoh" begitu ada kartu dari form. dulu
-              jumlah selalu konstan; sekarang tidak, dan memanggilnya "contoh"
-              setelah form dipakai akan berbohong. */}
-          {baru.length > 0 && ` (${baru.length} dari form)`}
-        </p>
-      </div>
-
+      {/* Blok judul halaman DIHAPUS (permintaan pemilik 2026-12-01: samakan
+          halaman ini dengan Production Fulfillment). Di sana tidak ada
+          judul besar + subjudul — halaman mulai dari tab bergaya garis,
+          lalu toolbar papan. Hitungan tahap/PO pindah ke ujung kanan
+          toolbar, tempatnya di Production juga di sana. (Banner pratinjau
+          sudah lebih dulu dihapus dari halaman ini, 2026-11-10.) */}
       <Tabs defaultValue="papan">
-        <TabsList>
+        <TabsList variant="line">
           <TabsTrigger value="papan">Papan</TabsTrigger>
           <TabsTrigger value="daftar">Daftar PO</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="papan" className="mt-4">
-          {/* `semua`, bukan `KARTU_PO` — papan harus menampilkan kartu hasil
-              form. (Dulu `KARTU_PO` diteruskan langsung di sini, jadi
-              meskipun `semua` sudah punya kartu baru, papan tetap tidak akan
-              menampilkannya. Dua tempat, satu sumber.) */}
-          <PapanPo stages={PAPAN_PO} kartu={semua} state={state} aksi={aksi} />
+        <TabsContent value="papan" className="mt-4 space-y-4">
+          {/* Toolbar cari + filter — pola yang sama dengan papan Production
+              Fulfillment (dan halaman Register): kotak cari + SATU tombol
+              Filter berisi submenu per dimensi (vendor, kategori), badge
+              jumlah filter aktif, dan hitungan di ujung kanan yang menjadi
+              hitungan HASIL saat cari/filter aktif. Angka totalnya bukan
+              "contoh": begitu ada kartu dari form, jumlahnya ikut berubah,
+              makanya ada keterangan "(n dari form)". */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full max-w-xs sm:w-auto">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari no. PO, vendor, material, atau workcode"
+                aria-label="Cari PO"
+                className="pl-8"
+              />
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button variant="outline" size="sm" className="gap-2">
+                    <ListFilter className="h-4 w-4" />
+                    Filter
+                    {jumlahFilterAktif > 0 && (
+                      <Badge className="ml-0.5 h-5 min-w-5 px-1 tabular-nums">
+                        {jumlahFilterAktif}
+                      </Badge>
+                    )}
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">
+                    Saring papan
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    Vendor
+                    {vendorFilter.length > 0 && (
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                        {vendorFilter.length}
+                      </span>
+                    )}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {daftarVendor.length === 0 ? (
+                      <DropdownMenuItem disabled>Tidak ada pilihan</DropdownMenuItem>
+                    ) : (
+                      daftarVendor.map((v) => (
+                        <DropdownMenuCheckboxItem
+                          key={v}
+                          checked={vendorFilter.includes(v)}
+                          onCheckedChange={() => setVendorFilter(alihFilter(vendorFilter, v))}
+                        >
+                          {v}
+                        </DropdownMenuCheckboxItem>
+                      ))
+                    )}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    Kategori
+                    {kategoriFilter.length > 0 && (
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                        {kategoriFilter.length}
+                      </span>
+                    )}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {PILIHAN_KATEGORI.map((k) => (
+                      <DropdownMenuCheckboxItem
+                        key={k}
+                        checked={kategoriFilter.includes(k)}
+                        onCheckedChange={() => setKategoriFilter(alihFilter(kategoriFilter, k))}
+                      >
+                        {k}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                {jumlahFilterAktif > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setVendorFilter([]);
+                          setKategoriFilter([]);
+                        }}
+                        className="justify-center font-medium"
+                      >
+                        <SlidersHorizontal className="h-4 w-4" />
+                        Bersihkan semua filter
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <p className="ml-auto text-xs text-muted-foreground tabular-nums">
+              {filterAktif
+                ? `Menampilkan ${tersaring.length} dari ${semua.length} PO`
+                : `${PAPAN_PO.length} tahap • ${semua.length} PO${baru.length > 0 ? ` (${baru.length} dari form)` : ''}`}
+            </p>
+          </div>
+
+          {/* `tersaring` (turunan `semua`), bukan `KARTU_PO` — papan harus
+              menampilkan kartu hasil form. (Dulu `KARTU_PO` diteruskan
+              langsung di sini, jadi meskipun `semua` sudah punya kartu baru,
+              papan tetap tidak akan menampilkannya. Dua tempat, satu
+              sumber.) */}
+          <PapanPo stages={PAPAN_PO} kartu={tersaring} state={state} aksi={aksi} />
         </TabsContent>
 
         <TabsContent value="daftar" className="mt-4">

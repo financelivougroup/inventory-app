@@ -985,10 +985,14 @@ export default function PapanFulfillment({
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {/* Kata "contoh" hanya jujur saat papan memang sedang memakai data
+            contoh (muat database gagal/belum selesai). Begitu kartu datang
+            dari database, menyebutnya contoh itu salah — apalagi saat live
+            di depan owner (diubah 2026-12-03 atas delegasi pemilik). */}
         <p className="ml-auto text-xs text-muted-foreground tabular-nums">
           {filterAktif
             ? `Menampilkan ${tampil} dari ${semua.length} kartu`
-            : `${stages.length} tahap • ${semua.length} kartu contoh`}
+            : `${stages.length} tahap • ${semua.length} kartu${sumberTermuat === sumber ? '' : ' contoh'}`}
         </p>
       </div>
 

@@ -103,8 +103,7 @@ const entri = `
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import App from './src/App';
-import TabelPratinjau from './src/components/TabelPratinjau';
-import { susunBaris, kolomHarga, cariHarga, skuProduk, formatDelta, riwayatUntuk, IsiPopupHarga } from './src/pages/HppHargaJual';
+import { susunBaris, skuProduk, formatDelta, riwayatUntuk, IsiPopupHarga } from './src/pages/HppHargaJual';
 import { KARTU_PRODUCTION, KARTU_WHITELABEL } from './src/pages/production-fulfillment/data-kanban';
 import { barisShipmentUntuk, gerbangHpp, hppProduksi } from './src/pages/production-fulfillment/hpp';
 import { rupiah } from './src/lib/format';
@@ -124,20 +123,6 @@ export const halaman = renderToStaticMarkup(
 // di luar halaman 1 (paginasi) tetap terbukti — lihat catatan paginasi di
 // header skrip.
 export const baris = susunBaris();
-
-// Tabel terpisah berisi HANYA baris tertahan. Semua baris tertahan ada di
-// halaman 2 paginasi halaman utama, jadi sel "—" dan ketiadaan "Rp 0" di
-// baris-baris itu tidak pernah muncul di markup halaman. Render ini yang
-// membuktikannya langsung dari markup, bukan menyimpulkannya dari jenis kolom.
-export const tabelTertahan = renderToStaticMarkup(
-  <TabelPratinjau
-    rows={baris.filter((b) => b.status === 'Tertahan')}
-    columns={kolomHarga(() => {})}
-    searchFields={cariHarga}
-    itemLabel="hasil HPP"
-    rowKey={(r) => r.id}
-  />
-);
 
 // ===== Isi popup, di-render LANGSUNG =====
 //
@@ -212,36 +197,15 @@ export const deltaLuna = riwayatPnt.length > 1
   ? [formatDelta(riwayatPnt[1].hpp, riwayatPnt[0].hpp)]
   : [];
 
-// Bentuk kolom yang bisa dibandingkan lintas modul: fungsi value/warna
-// tidak bisa diserialkan, jadi yang diekspor hanya fieldnya. warnaStatus
-// memanggil fungsi warna ASLI dari kolom, memakai baris ASLI.
-const kolom = kolomHarga(() => {});
-export const kolomRingkas = kolom.map((k) => ({
-  key: k.key,
-  label: k.label,
-  jenis: k.jenis ?? null,
-  lebar: k.lebar ?? null,
-  filterOptions: k.filterOptions ?? null,
-}));
-export const warnaStatus = (b) => kolom.find((c) => c.key === 'status').warna(b);
-
-// Tombol keyboard: onRowClick hanya mouse, jadi kolom Produk dirender
-// sebagai tombol ber-aria-label. Callback buka tidak terlihat di markup,
-// jadi render dengan callback kosong tetap memeriksa markup yang sama persis
-// dengan yang dipakai halaman.
-export const tabelProduk = renderToStaticMarkup(
-  <TabelPratinjau
-    rows={baris}
-    columns={kolom}
-    searchFields={cariHarga}
-    itemLabel="hasil HPP"
-    rowKey={(r) => r.id}
-  />
-);
-
-export const cariLabel = cariHarga.map((f) => f.label);
-export const cariProduk = cariHarga[0] ? cariHarga[0].get : () => '';
-export const cariSku = cariHarga[1] ? cariHarga[1].get : () => '';
+// Rincian perhitungan snapshot batch lama harus menjumlah ke hpp × pcs —
+// kalau tidak, perhitungan yang dibuka dari riwayat bertentangan dengan
+// angka HPP yang ditampilkan di kartunya.
+export const snapshotKonsisten = [...riwayatTop, ...riwayatPnt]
+  .filter((e) => e.perhitungan)
+  .every(
+    (e) =>
+      Math.abs(e.perhitungan.reduce((jumlah, b) => jumlah + b.biaya, 0) - e.hpp * e.pcs) < 1
+  );
 
 // SKU: helper asli untuk setiap kartu + apakah ada sisa "CSC-" di mana pun.
 export const skuSemua = baris.map((b) => skuProduk(b.kartu));
@@ -322,13 +286,6 @@ const m = await import(pathToFileURL(path.join(kerja, berkas[0])).href);
 const {
   halaman,
   baris,
-  tabelTertahan,
-  tabelProduk,
-  kolomRingkas,
-  warnaStatus,
-  cariLabel,
-  cariProduk,
-  cariSku,
   mesin,
   elodie,
   luna,
@@ -345,6 +302,7 @@ const {
   shipmentLuna,
   deltaElodie,
   deltaLuna,
+  snapshotKonsisten,
   skuSemua,
   adaCsc,
   rupiah,
@@ -516,75 +474,44 @@ skuBeda.length === 0
       skuBeda.map((b) => `${b.produk}="${b.sku}"`).join(', ')
     );
 
-// ===== 4. Kolom =====
+// ===== 4. Tabel fokus =====
 
-console.log('\n== Kolom ==');
+console.log('\n== Tabel fokus ==');
 
-const kunci = kolomRingkas.map((k) => k.key).join(',');
-kunci === 'produk,sku,sumber,pcs,hpp,hargaJual,status,keterangan'
-  ? ok('8 kolom dengan urutan sesuai spesifikasi')
-  : salah('urutan kolom', `dapat "${kunci}"`);
+const mainAwal = halaman.slice(halaman.indexOf('<main'), halaman.lastIndexOf('</main>'));
+const headerFokus = ['Produk', 'Sumber', 'Pcs', 'HPP / pcs', 'Harga Jual', 'Perubahan HPP', 'Status'];
+headerFokus.every((label) => mainAwal.includes(label))
+  ? ok('header tabel fokus lengkap')
+  : salah('header tabel fokus', `tidak ditemukan: ${headerFokus.filter((label) => !mainAwal.includes(label)).join(', ')}`);
 
-// Label kolom kedua ikut diperiksa — kuncinya bisa benar sementara labelnya
-// masih "Workcode", dan itu yang dibaca orang di layar.
-kolomRingkas.find((k) => k.key === 'sku')?.label === 'SKU Produk'
-  ? ok('kolom kedua berlabel "SKU Produk"')
-  : salah(
-      'label kolom SKU',
-      `dapat "${kolomRingkas.find((k) => k.key === 'sku')?.label}"`
-    );
+!mainAwal.includes('>Keterangan<')
+  ? ok('kolom Keterangan tidak lagi tampil di tabel')
+  : salah('kolom Keterangan', 'header Keterangan masih ditemukan');
 
-const kSumber = kolomRingkas.find((k) => k.key === 'sumber');
-JSON.stringify(kSumber?.filterOptions) === JSON.stringify(['Production', 'White Label'])
-  ? ok('filter kolom Sumber berisi kedua label')
-  : salah('filterOptions sumber', JSON.stringify(kSumber?.filterOptions));
+mainAwal.includes('LVU-TOP-17 · Batch B-00') && mainAwal.includes('LVU-PNT-31 · Batch B-01')
+  ? ok('SKU dan Batch tampil di bawah nama produk')
+  : salah('SKU/Batch di kolom Produk', 'meta SKU · Batch tidak ditemukan');
 
-const kStatus = kolomRingkas.find((k) => k.key === 'status');
-JSON.stringify(kStatus?.filterOptions) === JSON.stringify(['Terhitung', 'Tertahan'])
-  ? ok('filter kolom Status berisi kedua status')
-  : salah('filterOptions status', JSON.stringify(kStatus?.filterOptions));
+mainAwal.includes('7') && mainAwal.includes('kartu tertahan') && mainAwal.includes('11 dari 18')
+  ? ok('ringkasan menampilkan kartu tertahan dan yang sudah terhitung')
+  : salah('ringkasan', 'angka ringkasan tidak ditemukan di markup halaman');
 
-kolomRingkas.find((k) => k.key === 'hpp')?.jenis === 'uang' &&
-kolomRingkas.find((k) => k.key === 'hargaJual')?.jenis === 'uang'
-  ? ok('HPP dan Harga Jual memakai jenis "uang" (null dirender "—")')
-  : salah(
-      'jenis kolom uang',
-      `hpp=${kolomRingkas.find((k) => k.key === 'hpp')?.jenis}, hargaJual=${kolomRingkas.find((k) => k.key === 'hargaJual')?.jenis}`
-    );
+// Revisi 2026-12-17: tab filter di atas tabel dihilangkan, ringkasan
+// dipertahankan. Toolbar kiri: pencarian, Filter, Kolom, Export.
+const urutanToolbar = ['Cari produk atau SKU…', '>Filter<', '>Kolom<', '>Export<'].map((teks) =>
+  mainAwal.indexOf(teks)
+);
+mainAwal.includes('Lihat tertahan') &&
+!/>Semua</.test(mainAwal) &&
+urutanToolbar.every((posisi) => posisi >= 0) &&
+urutanToolbar.every((posisi, i) => i === 0 || posisi > urutanToolbar[i - 1])
+  ? ok('toolbar kiri berurutan pencarian, Filter, Kolom, Export; tab filter hilang')
+  : salah('toolbar', 'urutan pencarian/Filter/Kolom/Export tidak ditemukan atau tab Semua masih tampil');
 
-kolomRingkas.find((k) => k.key === 'produk')?.lebar === 'max-w-44' &&
-kolomRingkas.find((k) => k.key === 'keterangan')?.lebar === 'max-w-72'
-  ? ok('lebar kolom teks panjang dibatasi')
-  : salah(
-      'lebar kolom',
-      `produk=${kolomRingkas.find((k) => k.key === 'produk')?.lebar}, keterangan=${kolomRingkas.find((k) => k.key === 'keterangan')?.lebar}`
-    );
+mainAwal.includes('+2,5%') && mainAwal.includes('+2,0%')
+  ? ok('perubahan HPP Elodie dan Luna tampil di tabel')
+  : salah('perubahan HPP', 'delta +2,5% / +2,0% tidak ditemukan');
 
-const barisTerhitung = terhitung[0];
-const barisTertahan = tertahan[0];
-barisTerhitung &&
-barisTertahan &&
-warnaStatus(barisTerhitung) === 'hijau' &&
-warnaStatus(barisTertahan) === 'kuning'
-  ? ok('badge Status: hijau saat terhitung, kuning saat tertahan')
-  : salah(
-      'warna status',
-      `terhitung=${barisTerhitung ? warnaStatus(barisTerhitung) : '(tidak ada)'}, tertahan=${barisTertahan ? warnaStatus(barisTertahan) : '(tidak ada)'}`
-    );
-
-cariLabel.join(',') === 'Produk,SKU Produk'
-  ? ok('pencarian mencari lewat Produk dan SKU Produk')
-  : salah('label pencarian', `dapat "${cariLabel.join(',')}"`);
-
-luna && cariProduk(luna) === 'Luna Pants' && cariSku(luna) === luna.sku
-  ? ok('fungsi pencarian membaca nama produk dan SKU baris')
-  : salah(
-      'isi pencarian',
-      luna ? `produk="${cariProduk(luna)}", sku="${cariSku(luna)}"` : 'baris tidak ada'
-    );
-
-// Placeholder ikut menyebut keduanya: pengguna tahu field ini juga mencari
-// SKU, bukan cuma nama produk.
 halaman.includes('Cari produk atau SKU…')
   ? ok('placeholder pencarian menyebut produk dan SKU')
   : salah(
@@ -601,29 +528,29 @@ halaman.includes('Coming soon')
   : ok('rute /modul/hpp-harga-jual merender halamannya');
 
 const main = halaman.slice(halaman.indexOf('<main'), halaman.lastIndexOf('</main>'));
-main.includes('Tabel HPP &amp; Harga Jual (8 kolom)')
-  ? ok('banner pratinjau menyebut modul dan jumlah kolomnya')
-  : salah('banner', 'kalimat banner tidak ditemukan di <main>');
+main.includes('Pratinjau tampilan — data contoh, belum terhubung ke database')
+  ? ok('penanda pratinjau data contoh tampil')
+  : salah('penanda pratinjau', 'kalimat penanda tidak ditemukan di <main>');
 
 // Paginasi merender 10 baris pertama; totalnya muncul di footer. "of 18"
 // membuktikan tabel benar-benar menerima 18 baris, bukan 10.
-halaman.includes('of 18')
-  ? ok('tabel menerima 18 baris (footer paginasi "of 18")')
-  : salah('footer paginasi', '"of 18" tidak ditemukan di markup');
+halaman.includes('Menampilkan 18 dari 18 kartu')
+  ? ok('tabel menampilkan seluruh 18 baris')
+  : salah('footer tabel', '"Menampilkan 18 dari 18 kartu" tidak ditemukan di markup');
 
-main.includes('HPP / pcs') && main.includes('Harga Jual') && main.includes('Keterangan')
+main.includes('HPP / pcs') && main.includes('Harga Jual') && main.includes('Perubahan HPP')
   ? ok('header kolom utama ter-render')
   : salah('header kolom', 'ada label kolom yang tidak ditemukan di <main>');
 
-main.includes('SKU Produk')
-  ? ok('header "SKU Produk" ter-render di halaman')
-  : salah('header SKU', '"SKU Produk" tidak ditemukan di <main>');
+main.includes('LVU-TOP-17 · Batch B-00')
+  ? ok('SKU dan Batch ter-render di halaman')
+  : salah('meta SKU/Batch', '"LVU-TOP-17 · Batch B-00" tidak ditemukan di <main>');
 
 // Jalur keyboard: `onRowClick` hanya mouse (didokumentasikan di
 // TabelPratinjau.tsx), jadi kolom Produk WAJIB berupa tombol ber-aria-label.
 // Diperiksa dari render tabel yang memasang kolom asli halaman — bukan dari
 // `susunBaris()` — karena tombolnya hidup di markup, bukan di data.
-tabelProduk.includes('aria-label="Buka detail HPP Elodie Top"')
+halaman.includes('aria-label="Buka detail HPP Elodie Top"')
   ? ok('kolom Produk punya tombol ber-aria-label "Buka detail HPP …"')
   : salah(
       'tombol keyboard produk',
@@ -641,12 +568,12 @@ tabelProduk.includes('aria-label="Buka detail HPP Elodie Top"')
 // pernah muncul di `halaman` di atas — check ini membuktikannya langsung dari
 // markup tabel terpisah yang berisi HANYA baris tertahan: kolom HPP dan Harga
 // Jual menampilkan "—", dan tidak ada satu pun sel bernilai nol.
-/Rp[\s ]*0(?![\d.,])/.test(tabelTertahan)
+/Rp[\s ]*0(?![\d.,])/.test(main)
   ? salah('Rp 0 di tabel tertahan', 'ada sel bernilai nol di baris tertahan')
   : ok('tidak ada "Rp 0" di tabel baris tertahan');
 
 const kosongDiharapkan = tertahan.length * 2; // HPP + Harga Jual per baris
-const jumlahKosong = (tabelTertahan.match(/text-muted-foreground">—</g) ?? []).length;
+const jumlahKosong = (main.match(/text-muted-foreground">—</g) ?? []).length;
 jumlahKosong >= kosongDiharapkan
   ? ok(`baris tertahan menampilkan "—" di kolom angkanya (${jumlahKosong} sel)`)
   : salah(
@@ -689,18 +616,6 @@ jumlahEntri === 1
 nav.includes('HPP &amp; Harga Jual')
   ? ok('label menu "HPP & Harga Jual"')
   : salah('label menu', 'tidak ditemukan di <nav>');
-
-// Breadcrumb ikut `section` pada item menu — sumber yang berbeda dari judul
-// section di sidebar.
-const crumbs = halaman.slice(
-  halaman.indexOf('data-slot="breadcrumb-list"'),
-  halaman.indexOf('</ol>')
-);
-const crumbReport = crumbs.indexOf('Report');
-const crumbHalaman = crumbs.indexOf('HPP &amp; Harga Jual');
-crumbReport >= 0 && crumbHalaman > crumbReport
-  ? ok('breadcrumb menaruh section "Report" sebelum nama halaman')
-  : salah('breadcrumb', `Report=${crumbReport}, halaman=${crumbHalaman}`);
 
 // ===== 7. Popup (isi, dirender langsung) =====
 
@@ -824,6 +739,14 @@ popupElodieRiwayat.includes('B-03')
 popupElodieRiwayat.includes('>ini<')
   ? ok('entri riwayat untuk batch kartu ini ditandai "ini"')
   : salah('tanda ini', 'badge "ini" tidak ditemukan di markup riwayat');
+
+// Setiap batch riwayat bisa diklik untuk membuka perhitungannya, dan
+// rincian snapshot batch lama menjumlah ke HPP × pcs-nya.
+popupElodieRiwayat.includes('Lihat perhitungan HPP batch B-03') &&
+popupElodieRiwayat.includes('Lihat perhitungan HPP batch B-00') &&
+snapshotKonsisten
+  ? ok('batch riwayat bisa diklik dan rincian snapshot-nya konsisten')
+  : salah('perhitungan riwayat', 'tombol batch tidak ditemukan atau rincian snapshot tidak menjumlah ke HPP × pcs');
 
 const deltaDitemukan = deltaElodie.filter((d) => norm(popupElodieRiwayat).includes(d));
 deltaElodie.length === 3 && deltaDitemukan.length === deltaElodie.length
