@@ -107,7 +107,7 @@ import { susunBaris, skuProduk, formatDelta, riwayatUntuk, IsiPopupHarga } from 
 import { KARTU_PRODUCTION, KARTU_WHITELABEL } from './src/pages/production-fulfillment/data-kanban';
 import { barisShipmentUntuk, gerbangHpp, hppProduksi } from './src/pages/production-fulfillment/hpp';
 import { rupiah } from './src/lib/format';
-import { barisContoh } from './src/pages/HppPratinjau';
+import { BARIS_SHIPMENT_CONTOH as barisContoh } from './src/pages/production-fulfillment/data-shipment-contoh';
 
 export { rupiah };
 
