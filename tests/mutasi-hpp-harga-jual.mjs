@@ -420,7 +420,7 @@ const MUTASI = [
   {
     nama: 'lookup shipment popup diabaikan (selalu tanpa shipment)',
     berkas: HALAMAN,
-    dari: '    baris.sumber === \'White Label\' ? barisShipmentUntuk(baris.kartu, barisContoh).baris : null;',
+    dari: '    baris.sumber === \'White Label\' ? barisShipmentUntuk(baris.kartu, BARIS_SHIPMENT_CONTOH).baris : null;',
     ke: "    baris.sumber === 'White Label' ? null : null;",
     harusGagal: ['shipment WL', 'komponen WL', 'garis bagi WL'],
   },

@@ -50,7 +50,7 @@ import {
   MARGIN_HARGA_JUAL,
   type BarisShipmentRingkas,
 } from './production-fulfillment/hpp';
-import { barisContoh } from './HppPratinjau';
+import { BARIS_SHIPMENT_CONTOH } from './production-fulfillment/data-shipment-contoh';
 
 // ===== Halaman "HPP & Harga Jual" (pratinjau, section Report) =====
 //
@@ -179,7 +179,7 @@ export function susunBaris(): BarisHarga[] {
   });
 
   const whiteLabel: BarisHarga[] = KARTU_WHITELABEL.map((kartu) => {
-    const { baris: shipment, produkAmbigu } = barisShipmentUntuk(kartu, barisContoh);
+    const { baris: shipment, produkAmbigu } = barisShipmentUntuk(kartu, BARIS_SHIPMENT_CONTOH);
     const g = gerbangHpp(kartu, 'whitelabel', undefined, shipment ?? undefined);
 
     // Ambigu berarti ada LEBIH DARI SATU baris shipment yang cocok. Gerbang
@@ -521,7 +521,7 @@ function DaftarRiwayat({ baris }: { baris: BarisHarga }) {
   const riwayat = riwayatUntuk(baris.sku);
   const [terbuka, setTerbuka] = useState<string | null>(null);
   const shipment =
-    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, barisContoh).baris : null;
+    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, BARIS_SHIPMENT_CONTOH).baris : null;
 
   if (riwayat.length === 0) {
     return (
@@ -662,7 +662,7 @@ export function IsiPopupHarga({
   const produksi =
     baris.sumber === 'Production' ? hppProduksi(baris.kartu, baris.kartu.detail.ongkosJahit) : null;
   const shipment =
-    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, barisContoh).baris : null;
+    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, BARIS_SHIPMENT_CONTOH).baris : null;
 
   const totalBiaya = produksi
     ? produksi.totalBiaya

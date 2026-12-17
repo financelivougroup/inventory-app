@@ -27,7 +27,7 @@ import { kartuKeBaris, muatKartu, simpanKartu } from '@/lib/fulfillmentApi';
 import KartuFulfillment from './KartuFulfillment';
 import PopupKartu, { type AksiStage } from './PopupKartu';
 import SeksiHppPrice, { type BuktiHppPrice } from './SeksiHppPrice';
-import { barisContoh as barisContohHpp } from '@/pages/HppPratinjau';
+import { BARIS_SHIPMENT_CONTOH } from './data-shipment-contoh';
 import FormProduksiBaru from './FormProduksiBaru';
 import type {
   BahanTerkunci,
@@ -1084,7 +1084,7 @@ export default function PapanFulfillment({
                         buktiTahap,
                         kedatangan,
                         temuanTertutup,
-                        barisHpp: barisContohHpp,
+                        barisHpp: BARIS_SHIPMENT_CONTOH,
                       }}
                     />
                   ))}
@@ -1115,12 +1115,12 @@ export default function PapanFulfillment({
         buktiTahap={buktiTahap}
         buktiReceive={buktiReceive}
         kedatangan={kedatangan}
-        renderHpp={(p) => <SeksiHppPrice {...p} barisHpp={barisContohHpp} />}
+        renderHpp={(p) => <SeksiHppPrice {...p} barisHpp={BARIS_SHIPMENT_CONTOH} />}
         kembalikan={kembalikan}
         disetujuiCutting={disetujuiCutting}
         sudahLewat={sudahLewat}
         temuanTertutup={temuanTertutup}
-        barisHpp={barisContohHpp}
+        barisHpp={BARIS_SHIPMENT_CONTOH}
         aksi={aksi}
         onTutup={() => {
           setTerbukaId(null);
