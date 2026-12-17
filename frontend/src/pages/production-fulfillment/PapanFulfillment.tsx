@@ -27,7 +27,7 @@ import { kartuKeBaris, muatKartu, simpanKartu } from '@/lib/fulfillmentApi';
 import KartuFulfillment from './KartuFulfillment';
 import PopupKartu, { type AksiStage } from './PopupKartu';
 import SeksiHppPrice, { type BuktiHppPrice } from './SeksiHppPrice';
-import { BARIS_SHIPMENT_CONTOH } from './data-shipment-contoh';
+import { barisContoh as barisContohHpp } from '@/pages/HppPratinjau';
 import FormProduksiBaru from './FormProduksiBaru';
 import type {
   BahanTerkunci,
@@ -985,14 +985,10 @@ export default function PapanFulfillment({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Kata "contoh" hanya jujur saat papan memang sedang memakai data
-            contoh (muat database gagal/belum selesai). Begitu kartu datang
-            dari database, menyebutnya contoh itu salah — apalagi saat live
-            di depan owner (diubah 2026-12-03 atas delegasi pemilik). */}
         <p className="ml-auto text-xs text-muted-foreground tabular-nums">
           {filterAktif
             ? `Menampilkan ${tampil} dari ${semua.length} kartu`
-            : `${stages.length} tahap • ${semua.length} kartu${sumberTermuat === sumber ? '' : ' contoh'}`}
+            : `${stages.length} tahap • ${semua.length} kartu contoh`}
         </p>
       </div>
 
@@ -1084,7 +1080,7 @@ export default function PapanFulfillment({
                         buktiTahap,
                         kedatangan,
                         temuanTertutup,
-                        barisHpp: BARIS_SHIPMENT_CONTOH,
+                        barisHpp: barisContohHpp,
                       }}
                     />
                   ))}
@@ -1115,12 +1111,12 @@ export default function PapanFulfillment({
         buktiTahap={buktiTahap}
         buktiReceive={buktiReceive}
         kedatangan={kedatangan}
-        renderHpp={(p) => <SeksiHppPrice {...p} barisHpp={BARIS_SHIPMENT_CONTOH} />}
+        renderHpp={(p) => <SeksiHppPrice {...p} barisHpp={barisContohHpp} />}
         kembalikan={kembalikan}
         disetujuiCutting={disetujuiCutting}
         sudahLewat={sudahLewat}
         temuanTertutup={temuanTertutup}
-        barisHpp={BARIS_SHIPMENT_CONTOH}
+        barisHpp={barisContohHpp}
         aksi={aksi}
         onTutup={() => {
           setTerbukaId(null);

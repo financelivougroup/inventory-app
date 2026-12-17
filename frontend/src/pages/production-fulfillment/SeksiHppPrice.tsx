@@ -10,7 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { rupiah } from '@/lib/format';
-import type { BarisShipmentContoh } from './data-shipment-contoh';
+import type { BarisHpp } from '@/pages/HppPratinjau';
 import type { BerkasBukti, KartuPdff, StagePapan } from './data-kanban';
 import { JENIS_BUKTI_HPP } from './data-kanban';
 import { DetailPayment } from './DetailPayment';
@@ -83,7 +83,7 @@ export interface SeksiHppPriceProps {
   /** Papan tempat kartu ini dibuka — penentu mode. */
   sumber: SumberPapan;
   /** Baris shipment. Hanya dibaca di mode White Label. */
-  barisHpp: readonly BarisShipmentContoh[];
+  barisHpp: readonly BarisHpp[];
   /**
    * Bukti kalkulasi KARTU INI saja — sudah diambil pemanggil dari `BuktiHppPrice`
    * dengan `bukti[kartu.id]`.
@@ -351,7 +351,7 @@ function ModeWhiteLabel({
   buktiTahap,
 }: {
   kartu: KartuPdff;
-  /** Bentuk sempit dari `BarisShipmentContoh` — yang dikembalikan `barisShipmentUntuk()`. */
+  /** Bentuk sempit dari `BarisHpp` — yang dikembalikan `barisShipmentUntuk()`. */
   shipment: BarisShipmentRingkas | null;
   produkAmbigu: string | null;
   /** Bukti tahap akhir kartu ini — untuk kotak bukti di tampilan detail. Store `buktiTahap`, bukan `bukti` (HPP) di atas. */

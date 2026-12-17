@@ -1,21 +1,8 @@
 import { useMemo, useState } from 'react';
+import TabelPratinjau, { type KolomPratinjau } from '@/components/TabelPratinjau';
+import BannerPratinjau from '@/components/BannerPratinjau';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
@@ -27,16 +14,7 @@ import {
 } from '@/components/ui/table';
 import { rupiah, rupiahPresisi } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import {
-  ArrowUpDown,
-  ChevronDown,
-  ChevronRight,
-  Download,
-  Filter,
-  ListFilter,
-  Search,
-  TriangleAlert,
-} from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import {
   KARTU_PRODUCTION,
   KARTU_WHITELABEL,
@@ -50,7 +28,7 @@ import {
   MARGIN_HARGA_JUAL,
   type BarisShipmentRingkas,
 } from './production-fulfillment/hpp';
-import { BARIS_SHIPMENT_CONTOH } from './production-fulfillment/data-shipment-contoh';
+import { barisContoh } from './HppPratinjau';
 
 // ===== Halaman "HPP & Harga Jual" (pratinjau, section Report) =====
 //
@@ -90,17 +68,6 @@ import { BARIS_SHIPMENT_CONTOH } from './production-fulfillment/data-shipment-co
 //   - Kolom "Workcode" → "SKU Produk" (LVU-TOP-17), supaya riwayat HPP
 //     lintas batch bisa dibaca per SKU.
 //   - Klik baris → popup: tab "Perhitungan HPP" + tab "Riwayat HPP".
-//
-// Revisi pemilik 2026-12-10: tampilan "ringkasan + tabel fokus". Jumlah
-// kartu tertahan menjadi fokus ringkasan, Produk + SKU + Batch digabung
-// dalam satu kolom, kolom Keterangan dihilangkan dari tabel, perubahan HPP
-// ditampilkan bila riwayatnya ada, dan detail dibuka sebagai panel kanan.
-// Revisi 2026-12-17: tab filter di atas tabel dihilangkan atas pilihan
-// pemilik — ringkasan dipertahankan. Toolbar tabel pindah ke kiri mengikuti
-// pola tabel lain: pencarian, tombol Filter (submenu Sumber/Status),
-// tombol Kolom (tampil/sembunyi kolom), lalu Export. Tombol "Lihat
-// tertahan" di ringkasan tetap menyaring status Tertahan (klik lagi untuk
-// kembali melihat semua).
 //
 // KONTRAK RIWAYAT (keputusan pemilik, 2026-10-08): HPP disimpan sebagai
 // SNAPSHOT per SKU begitu kartu lanjut dari tahap HPP & Price — titik
@@ -179,7 +146,7 @@ export function susunBaris(): BarisHarga[] {
   });
 
   const whiteLabel: BarisHarga[] = KARTU_WHITELABEL.map((kartu) => {
-    const { baris: shipment, produkAmbigu } = barisShipmentUntuk(kartu, BARIS_SHIPMENT_CONTOH);
+    const { baris: shipment, produkAmbigu } = barisShipmentUntuk(kartu, barisContoh);
     const g = gerbangHpp(kartu, 'whitelabel', undefined, shipment ?? undefined);
 
     // Ambigu berarti ada LEBIH DARI SATU baris shipment yang cocok. Gerbang
@@ -225,12 +192,6 @@ export interface EntriRiwayat {
   pcs: number;
   hpp: number;
   hargaJual: number;
-  /**
-   * Rincian perhitungan snapshot ini, supaya batch lama bisa dibuka dan
-   * dilihat hitungannya — bukan cuma angka akhirnya. Jumlah `biaya` semua
-   * baris harus sama dengan `hpp × pcs`.
-   */
-  perhitungan?: { komponen: string; keterangan: string; biaya: number }[];
 }
 
 /**
@@ -243,56 +204,13 @@ export interface EntriRiwayat {
  */
 export const RIWAYAT_CONTOH: Record<string, EntriRiwayat[]> = {
   'LVU-TOP-17': [
-    {
-      batch: 'B-03',
-      tanggal: '02 Feb 2026',
-      pcs: 170,
-      hpp: 112300,
-      hargaJual: 269520,
-      perhitungan: [
-        { komponen: 'Kain Pleats', keterangan: 'Bahan utama', biaya: 15300000 },
-        { komponen: 'Aksesoris', keterangan: 'Label, karet, dan pelengkap', biaya: 1241000 },
-        { komponen: 'Ongkos jahit', keterangan: 'Rp15.000 × 170 pcs', biaya: 2550000 },
-      ],
-    },
-    {
-      batch: 'B-02',
-      tanggal: '11 Mar 2026',
-      pcs: 160,
-      hpp: 106400,
-      hargaJual: 255360,
-      perhitungan: [
-        { komponen: 'Kain Pleats', keterangan: 'Bahan utama', biaya: 13500000 },
-        { komponen: 'Aksesoris', keterangan: 'Label, karet, dan pelengkap', biaya: 1124000 },
-        { komponen: 'Ongkos jahit', keterangan: 'Rp15.000 × 160 pcs', biaya: 2400000 },
-      ],
-    },
-    {
-      batch: 'B-01',
-      tanggal: '24 Apr 2026',
-      pcs: 150,
-      hpp: 109120,
-      hargaJual: 261888,
-      perhitungan: [
-        { komponen: 'Kain Pleats', keterangan: 'Bahan utama', biaya: 13000000 },
-        { komponen: 'Aksesoris', keterangan: 'Label, karet, dan pelengkap', biaya: 1118000 },
-        { komponen: 'Ongkos jahit', keterangan: 'Rp15.000 × 150 pcs', biaya: 2250000 },
-      ],
-    },
+    { batch: 'B-03', tanggal: '02 Feb 2026', pcs: 170, hpp: 112300, hargaJual: 269520 },
+    { batch: 'B-02', tanggal: '11 Mar 2026', pcs: 160, hpp: 106400, hargaJual: 255360 },
+    { batch: 'B-01', tanggal: '24 Apr 2026', pcs: 150, hpp: 109120, hargaJual: 261888 },
     { batch: 'B-00', tanggal: '26 May 2026', pcs: 145, hpp: 111900.14, hargaJual: 268560.34 },
   ],
   'LVU-PNT-31': [
-    {
-      batch: 'B-02',
-      tanggal: '12 Mar 2026',
-      pcs: 50,
-      hpp: 129400,
-      hargaJual: 310560,
-      perhitungan: [
-        { komponen: 'Pembelian produk', keterangan: 'Actual IDR', biaya: 6392000 },
-        { komponen: 'Ongkos kirim', keterangan: 'Actual IDR', biaya: 78000 },
-      ],
-    },
+    { batch: 'B-02', tanggal: '12 Mar 2026', pcs: 50, hpp: 129400, hargaJual: 310560 },
     { batch: 'B-01', tanggal: '28 Apr 2026', pcs: 45, hpp: 131950, hargaJual: 316680 },
   ],
 };
@@ -320,31 +238,75 @@ export function formatDelta(sekarang: number, sebelumnya: number): string {
 // baris "÷" yang butuh 2 desimal.
 
 /**
- * Perubahan HPP batch ini terhadap snapshot sebelumnya untuk SKU yang sama.
+ * Kolom tabel.
  *
- * Riwayat tersusun kronologis naik. Batch kartu dicari di riwayat; bila
- * batch itu belum tersimpan sebagai snapshot atau merupakan entri pertama,
- * tidak ada pembanding yang jujur, jadi hasilnya `null` dan tabel
- * menampilkan `—`.
+ * Konstanta modul-level, bukan `useMemo` di dalam komponen: referensinya sudah
+ * stabil tanpa itu, dan smoke test bisa membandingkan bentuknya (urutan,
+ * jenis, filterOptions, lebar) tanpa merender komponennya.
+ *
+ * `filterOptions` di `sumber` dan `status` adalah satu-satunya "filter" yang
+ * dipasang — mesin Filter milik `TabelPratinjau` menangani sisanya, jadi tidak
+ * ada state filter yang perlu ditulis di sini.
+ *
+ * Kolom `produk` memakai `render` untuk tombolnya — tapi tombolnya perlu
+ * `buka()` dari state halaman, jadi `render` diisi lewat `kolomHarga(buka)`
+ * di bawah, bukan konstanta. Bentuk kolomnya sendiri tetap di sini supaya
+ * test bisa membacanya.
  */
-function deltaTerbaru(baris: BarisHarga): number | null {
-  const riwayat = riwayatUntuk(baris.sku);
-  const indeks = riwayat.findIndex((entri) => entri.batch === baris.batch);
-  if (indeks <= 0) return null;
-  const sebelumnya = riwayat[indeks - 1].hpp;
-  return ((riwayat[indeks].hpp - sebelumnya) / sebelumnya) * 100;
+export function kolomHarga(buka: (r: BarisHarga) => void): KolomPratinjau<BarisHarga>[] {
+  return [
+    {
+      key: 'produk',
+      label: 'Produk',
+      value: (r) => r.produk,
+      lebar: 'max-w-44',
+      // TabelPratinjau.onRowClick HANYA mouse (didokumentasikan di berkasnya).
+      // Tombol ini jalur keyboard-nya: bisa di-Tab, dibuka dengan Enter/Space,
+      // dan `aria-label`-nya menyebut produknya supaya jelas baris mana yang
+      // akan dibuka saat dibacakan screen reader.
+      render: (r) => (
+        <button
+          type="button"
+          onClick={(e) => {
+            // Jangan ikut memicu onRowClick barisnya — satu klik, satu popup.
+            e.stopPropagation();
+            buka(r);
+          }}
+          aria-label={`Buka detail HPP ${r.produk}`}
+          className="max-w-44 truncate text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {r.produk}
+        </button>
+      ),
+    },
+    { key: 'sku', label: 'SKU Produk', value: (r) => r.sku },
+    {
+      key: 'sumber',
+      label: 'Sumber',
+      value: (r) => r.sumber,
+      jenis: 'badge',
+      filterOptions: ['Production', 'White Label'],
+    },
+    { key: 'pcs', label: 'Pcs', value: (r) => r.pcs, jenis: 'angka' },
+    // `null` dirender `—` oleh kolom `uang`; jangan pernah menggantinya jadi 0.
+    { key: 'hpp', label: 'HPP / pcs', value: (r) => r.hpp, jenis: 'uang' },
+    { key: 'hargaJual', label: 'Harga Jual', value: (r) => r.hargaJual, jenis: 'uang' },
+    {
+      key: 'status',
+      label: 'Status',
+      value: (r) => r.status,
+      jenis: 'badge',
+      filterOptions: ['Terhitung', 'Tertahan'],
+      warna: (r) => (r.status === 'Terhitung' ? 'hijau' : 'kuning'),
+    },
+    { key: 'keterangan', label: 'Keterangan', value: (r) => r.keterangan, lebar: 'max-w-72' },
+  ];
 }
 
-type KunciUrut = 'produk' | 'hpp' | 'hargaJual' | 'status';
-type KolomHarga = 'sumber' | 'pcs' | 'hpp' | 'hargaJual' | 'perubahan' | 'status';
-
-const KOLOM_HARGA: { kunci: KolomHarga; label: string }[] = [
-  { kunci: 'sumber', label: 'Sumber' },
-  { kunci: 'pcs', label: 'Pcs' },
-  { kunci: 'hpp', label: 'HPP / pcs' },
-  { kunci: 'hargaJual', label: 'Harga Jual' },
-  { kunci: 'perubahan', label: 'Perubahan HPP' },
-  { kunci: 'status', label: 'Status' },
+/** Field pencarian — cukup dua yang benar-benar dipakai mencari di sini. */
+export const cariHarga: { label: string; get: (r: BarisHarga) => string }[] = [
+  { label: 'Produk', get: (r) => r.produk },
+  { label: 'SKU Produk', get: (r) => r.sku },
 ];
 
 // ===== Isi popup: perhitungan + riwayat =====
@@ -466,62 +428,9 @@ function PerhitunganWhiteLabel({ shipment, hpp }: { shipment: BarisShipmentRingk
   );
 }
 
-/** Perhitungan snapshot batch lama — rincian tersimpan, bukan hitung ulang. */
-function PerhitunganSnapshot({ entri }: { entri: EntriRiwayat }) {
-  const baris = entri.perhitungan ?? [];
-  const total = baris.reduce((jumlah, b) => jumlah + b.biaya, 0);
-
-  if (baris.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">
-        Rincian perhitungan batch ini belum tersimpan.
-      </p>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Komponen</TableHead>
-            <TableHead>Keterangan</TableHead>
-            <TableHead className="text-right">Biaya</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {baris.map((b) => (
-            <TableRow key={b.komponen}>
-              <TableCell>{b.komponen}</TableCell>
-              <TableCell className="text-muted-foreground">{b.keterangan}</TableCell>
-              <TableCell className="text-right tabular-nums">{rupiah(b.biaya)}</TableCell>
-            </TableRow>
-          ))}
-          <TableRow className="bg-muted/50 font-medium">
-            <TableCell colSpan={2}>Total biaya</TableCell>
-            <TableCell className="text-right tabular-nums">{rupiah(total)}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-      <GarisBagi
-        kiri={`Total biaya ÷ ${entri.pcs} pcs`}
-        kanan={`${rupiah(total)} ÷ ${entri.pcs} = ${rupiahPresisi(entri.hpp)}`}
-      />
-    </div>
-  );
-}
-
-/**
- * Tab "Riwayat HPP": daftar snapshot per SKU, batch kartu ini ditandai "ini".
- * Setiap batch bisa diklik untuk membuka perhitungan HPP-nya di tempat —
- * batch saat ini memakai perhitungan live kartu, batch lama memakai rincian
- * snapshot yang tersimpan.
- */
-function DaftarRiwayat({ baris }: { baris: BarisHarga }) {
-  const riwayat = riwayatUntuk(baris.sku);
-  const [terbuka, setTerbuka] = useState<string | null>(null);
-  const shipment =
-    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, BARIS_SHIPMENT_CONTOH).baris : null;
+/** Tab "Riwayat HPP": daftar snapshot per SKU, batch kartu ini ditandai "ini". */
+function DaftarRiwayat({ sku, batch }: { sku: string; batch: string }) {
+  const riwayat = riwayatUntuk(sku);
 
   if (riwayat.length === 0) {
     return (
@@ -534,8 +443,7 @@ function DaftarRiwayat({ baris }: { baris: BarisHarga }) {
   return (
     <div className="space-y-2">
       {riwayat.map((e, i) => {
-        const ini = e.batch === baris.batch;
-        const dibuka = terbuka === e.batch;
+        const ini = e.batch === batch;
         // Delta dibanding entri SEBELUMNYA (yang lebih lama) — urutan array
         // memang kronologis naik. Entri paling tua tidak punya pembanding.
         const sebelumnya = i > 0 ? riwayat[i - 1].hpp : null;
@@ -543,93 +451,46 @@ function DaftarRiwayat({ baris }: { baris: BarisHarga }) {
           <div
             key={`${e.batch}-${e.tanggal}`}
             className={cn(
-              'rounded-lg border text-sm',
-              ini &&
-                'border-emerald-300 bg-emerald-50/80 dark:border-emerald-800 dark:bg-emerald-950/40'
+              'grid gap-x-4 gap-y-1 rounded-lg border p-3 text-sm sm:grid-cols-[7rem_8rem_5rem_1fr_1fr_auto] sm:items-center',
+              ini && 'border-foreground/30 bg-muted/40'
             )}
           >
-            <button
-              type="button"
-              onClick={() => setTerbuka(dibuka ? null : e.batch)}
-              aria-expanded={dibuka}
-              aria-label={`Lihat perhitungan HPP batch ${e.batch}`}
-              className="block w-full rounded-lg p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <div className="flex items-center gap-2 font-mono font-semibold">
-                  {e.batch}
-                  {ini && (
-                    <Badge className="border-emerald-300 bg-emerald-100 px-1.5 text-[10px] uppercase text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">
-                      ini
-                    </Badge>
-                  )}
-                </div>
-                <div className="text-muted-foreground">{e.tanggal}</div>
-                <div className="tabular-nums">{e.pcs} pcs</div>
-                <div className="ml-auto flex items-center gap-2">
-                  {sebelumnya === null ? (
-                    <span className="text-muted-foreground">—</span>
-                  ) : (
-                    <Badge
-                      variant={e.hpp > sebelumnya ? 'secondary' : 'default'}
-                      className="tabular-nums"
-                    >
-                      {formatDelta(e.hpp, sebelumnya)}
-                    </Badge>
-                  )}
-                  <ChevronDown
-                    className={cn(
-                      'h-4 w-4 text-muted-foreground transition-transform duration-200',
-                      dibuka && 'rotate-180'
-                    )}
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="min-w-0">
-                  <div className="text-[11px] text-muted-foreground">HPP/pcs</div>
-                  <div
-                    className={cn(
-                      'truncate font-medium tabular-nums',
-                      ini && 'font-semibold text-emerald-700 dark:text-emerald-300'
-                    )}
-                  >
-                    {rupiah(e.hpp)}
-                  </div>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[11px] text-muted-foreground">Harga jual</div>
-                  <div className="truncate font-medium tabular-nums">{rupiah(e.hargaJual)}</div>
-                </div>
-              </div>
-            </button>
-
-            {dibuka && (
-              <div className="border-t px-3 py-3">
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Perhitungan HPP {e.batch}
-                </div>
-                {ini && baris.hpp !== null ? (
-                  baris.sumber === 'Production' ? (
-                    <PerhitunganProduction kartu={baris.kartu} hpp={baris.hpp} />
-                  ) : shipment ? (
-                    <PerhitunganWhiteLabel shipment={shipment} hpp={baris.hpp} />
-                  ) : (
-                    <PerhitunganSnapshot entri={e} />
-                  )
-                ) : (
-                  <PerhitunganSnapshot entri={e} />
-                )}
-              </div>
-            )}
+            <div className="flex items-center gap-2 font-mono font-semibold">
+              {e.batch}
+              {ini && (
+                <Badge variant="secondary" className="px-1.5 text-[10px] uppercase">
+                  ini
+                </Badge>
+              )}
+            </div>
+            <div className="text-muted-foreground">{e.tanggal}</div>
+            <div className="tabular-nums">{e.pcs} pcs</div>
+            <div className="tabular-nums">
+              {rupiah(e.hpp)}
+              <div className="text-[11px] text-muted-foreground">HPP/pcs</div>
+            </div>
+            <div className="tabular-nums">
+              {rupiah(e.hargaJual)}
+              <div className="text-[11px] text-muted-foreground">Harga jual</div>
+            </div>
+            <div className="sm:justify-self-end">
+              {sebelumnya === null ? (
+                <span className="text-muted-foreground">—</span>
+              ) : (
+                <Badge
+                  variant={e.hpp > sebelumnya ? 'secondary' : 'default'}
+                  className="tabular-nums"
+                >
+                  {formatDelta(e.hpp, sebelumnya)}
+                </Badge>
+              )}
+            </div>
           </div>
         );
       })}
       <p className="text-xs text-muted-foreground">
-        Klik batch untuk melihat perhitungannya. Riwayat tersimpan begitu kartu melewati tahap
-        HPP &amp; Price, jadi angkanya tidak berubah lagi.
+        Riwayat tersimpan begitu kartu melewati tahap HPP &amp; Price, jadi angkanya tidak berubah
+        lagi.
       </p>
     </div>
   );
@@ -662,7 +523,7 @@ export function IsiPopupHarga({
   const produksi =
     baris.sumber === 'Production' ? hppProduksi(baris.kartu, baris.kartu.detail.ongkosJahit) : null;
   const shipment =
-    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, BARIS_SHIPMENT_CONTOH).baris : null;
+    baris.sumber === 'White Label' ? barisShipmentUntuk(baris.kartu, barisContoh).baris : null;
 
   const totalBiaya = produksi
     ? produksi.totalBiaya
@@ -701,20 +562,9 @@ export function IsiPopupHarga({
 
       <div className="space-y-4 px-6 py-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <div
-            className={cn(
-              'rounded-lg border bg-muted/30 p-3',
-              hpp !== null &&
-                'border-emerald-300 bg-emerald-50/80 dark:border-emerald-800 dark:bg-emerald-950/40'
-            )}
-          >
+          <div className="rounded-lg border bg-muted/30 p-3">
             <div className="text-xs text-muted-foreground">HPP / pcs</div>
-            <div
-              className={cn(
-                'mt-0.5 text-lg font-semibold tabular-nums',
-                hpp !== null && 'text-emerald-700 dark:text-emerald-300'
-              )}
-            >
+            <div className="mt-0.5 text-lg font-semibold tabular-nums">
               {hpp === null ? '—' : rupiah(hpp)}
             </div>
             <div className="text-[11px] text-muted-foreground">
@@ -756,7 +606,7 @@ export function IsiPopupHarga({
             )}
           </TabsContent>
           <TabsContent value="riwayat">
-            <DaftarRiwayat baris={baris} />
+            <DaftarRiwayat sku={baris.sku} batch={baris.batch} />
           </TabsContent>
         </Tabs>
       </div>
@@ -782,7 +632,7 @@ export function PopupHarga({
 
   return (
     <Dialog open onOpenChange={(buka) => !buka && onTutup()}>
-      <DialogContent className="inset-y-0 right-0 left-auto top-0 h-dvh max-h-none w-full max-w-[800px] translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none p-0 sm:max-w-[800px]">
+      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-[980px]">
         <DialogTitle className="sr-only">Detail HPP {baris.produk}</DialogTitle>
         <div className="overflow-y-auto">
           <IsiPopupHarga baris={baris} />
@@ -794,462 +644,24 @@ export function PopupHarga({
 
 export default function HppHargaJual() {
   // Baris disusun sekali: `susunBaris()` membaca data statis, jadi hasilnya
-  // sama di setiap render — dan `useMemo` menjaga referensinya stabil.
+  // sama di setiap render — dan `useMemo` menjaga referensinya stabil supaya
+  // tabelnya tidak dianggap berubah.
   const baris = useMemo(() => susunBaris(), []);
   const [dipilih, setDipilih] = useState<BarisHarga | null>(null);
-  const [filterSumber, setFilterSumber] = useState<string[]>([]);
-  const [filterStatus, setFilterStatus] = useState<string[]>([]);
-  const [kolomTampil, setKolomTampil] = useState<Record<KolomHarga, boolean>>({
-    sumber: true,
-    pcs: true,
-    hpp: true,
-    hargaJual: true,
-    perubahan: true,
-    status: true,
-  });
-  const [cari, setCari] = useState('');
-  const [urut, setUrut] = useState<{ kunci: KunciUrut; arah: 1 | -1 } | null>(null);
-
-  const ringkasan = useMemo(() => {
-    const terhitung = baris.filter((r) => r.status === 'Terhitung');
-    const tertahan = baris.filter((r) => r.status === 'Tertahan');
-    const production = baris.filter((r) => r.sumber === 'Production');
-    const whiteLabel = baris.filter((r) => r.sumber === 'White Label');
-    return {
-      total: baris.length,
-      terhitung: terhitung.length,
-      tertahan: tertahan.length,
-      production: production.length,
-      productionTerhitung: production.filter((r) => r.status === 'Terhitung').length,
-      whiteLabel: whiteLabel.length,
-      whiteLabelTerhitung: whiteLabel.filter((r) => r.status === 'Terhitung').length,
-      persenTerhitung: baris.length ? Math.round((terhitung.length / baris.length) * 100) : 0,
-      sumberTertahan: [...new Set(tertahan.map((r) => r.sumber))],
-    };
-  }, [baris]);
-
-  const tampil = useMemo(() => {
-    const kata = cari.trim().toLowerCase();
-    const hasil = baris.filter((r) => {
-      const cocokFilter =
-        (filterSumber.length === 0 || filterSumber.includes(r.sumber)) &&
-        (filterStatus.length === 0 || filterStatus.includes(r.status));
-      const cocokCari =
-        !kata ||
-        r.produk.toLowerCase().includes(kata) ||
-        r.sku.toLowerCase().includes(kata);
-      return cocokFilter && cocokCari;
-    });
-
-    if (!urut) return hasil;
-    return [...hasil].sort((a, b) => {
-      const nilaiA = a[urut.kunci];
-      const nilaiB = b[urut.kunci];
-      if (nilaiA === null && nilaiB === null) return 0;
-      if (nilaiA === null) return 1;
-      if (nilaiB === null) return -1;
-      const banding =
-        typeof nilaiA === 'number' && typeof nilaiB === 'number'
-          ? nilaiA - nilaiB
-          : String(nilaiA).localeCompare(String(nilaiB), 'id');
-      return banding * urut.arah;
-    });
-  }, [baris, cari, filterSumber, filterStatus, urut]);
-
-  const jumlahFilterAktif = filterSumber.length + filterStatus.length;
-  const hanyaTertahan = filterStatus.length === 1 && filterStatus[0] === 'Tertahan';
-  const jumlahKolomTampil = KOLOM_HARGA.filter((k) => kolomTampil[k.kunci]).length;
-
-  const toggleFilter = (dimensi: 'sumber' | 'status', nilai: string) => {
-    const ubah = (sebelumnya: string[]) =>
-      sebelumnya.includes(nilai)
-        ? sebelumnya.filter((v) => v !== nilai)
-        : [...sebelumnya, nilai];
-    if (dimensi === 'sumber') setFilterSumber(ubah);
-    else setFilterStatus(ubah);
-  };
-
-  const ubahUrut = (kunci: KunciUrut) => {
-    setUrut((sebelumnya) =>
-      sebelumnya?.kunci === kunci
-        ? { kunci, arah: sebelumnya.arah === 1 ? -1 : 1 }
-        : { kunci, arah: 1 }
-    );
-  };
-
-  const exportCsv = () => {
-    // Export mengikuti kolom yang sedang tampil, sama seperti tabelnya.
-    const kolomExport: { label: string; nilai: (r: BarisHarga) => string | number }[] = [
-      { label: 'Produk', nilai: (r) => r.produk },
-      { label: 'SKU Produk', nilai: (r) => r.sku },
-      { label: 'Batch', nilai: (r) => r.batch },
-      ...(kolomTampil.sumber ? [{ label: 'Sumber', nilai: (r: BarisHarga) => r.sumber }] : []),
-      ...(kolomTampil.pcs ? [{ label: 'Pcs', nilai: (r: BarisHarga) => r.pcs }] : []),
-      ...(kolomTampil.hpp ? [{ label: 'HPP / pcs', nilai: (r: BarisHarga) => r.hpp ?? '' }] : []),
-      ...(kolomTampil.hargaJual
-        ? [{ label: 'Harga Jual', nilai: (r: BarisHarga) => r.hargaJual ?? '' }]
-        : []),
-      ...(kolomTampil.perubahan
-        ? [
-            {
-              label: 'Perubahan HPP',
-              nilai: (r: BarisHarga) => {
-                const delta = deltaTerbaru(r);
-                return delta === null ? '' : `${delta.toFixed(1).replace('.', ',')}%`;
-              },
-            },
-          ]
-        : []),
-      ...(kolomTampil.status ? [{ label: 'Status', nilai: (r: BarisHarga) => r.status }] : []),
-    ];
-    const kepala = kolomExport.map((k) => k.label);
-    const isi = tampil.map((r) =>
-      kolomExport
-        .map((k) => `"${String(k.nilai(r)).replaceAll('"', '""')}"`)
-        .join(',')
-    );
-    const blob = new Blob(['\ufeff' + [kepala.join(','), ...isi].join('\r\n')], {
-      type: 'text/csv;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const tautan = document.createElement('a');
-    tautan.href = url;
-    tautan.download = 'hpp-harga-jual.csv';
-    tautan.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const tombolUrut = (label: string, kunci: KunciUrut) => (
-    <button
-      type="button"
-      onClick={() => ubahUrut(kunci)}
-      className="inline-flex items-center gap-1 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      aria-label={`Urutkan berdasarkan ${label}`}
-    >
-      {label}
-      <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-    </button>
-  );
+  const kolom = useMemo(() => kolomHarga(setDipilih), []);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">HPP &amp; Harga Jual</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pantau HPP per batch, harga jual, dan kartu yang masih tertahan.
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-          <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
-          Pratinjau tampilan — data contoh, belum terhubung ke database
-        </span>
-      </div>
-
-      <section
-        aria-label="Ringkasan HPP"
-        className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-3 lg:grid-cols-[minmax(300px,1.35fr)_repeat(3,minmax(150px,0.65fr))]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-amber-50/80 p-4 dark:bg-amber-950/30 md:col-span-3 lg:col-span-1">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
-              Perlu ditindaklanjuti
-            </div>
-            <div className="mt-1 text-3xl font-bold tracking-tight">
-              {ringkasan.tertahan}{' '}
-              <span className="text-sm font-semibold text-muted-foreground">kartu tertahan</span>
-            </div>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">
-              {ringkasan.sumberTertahan.length === 1
-                ? `Semuanya ${ringkasan.sumberTertahan[0]} dan belum punya data pembelian serta ongkos kirim.`
-                : 'Data pembelian dan ongkos kirimnya belum lengkap.'}
-            </p>
-          </div>
-          <Button
-            type="button"
-            onClick={() => setFilterStatus(hanyaTertahan ? [] : ['Tertahan'])}
-            disabled={ringkasan.tertahan === 0}
-          >
-            {hanyaTertahan ? 'Lihat semua' : 'Lihat tertahan'}
-          </Button>
-        </div>
-
-        <div className="bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">Sudah terhitung</div>
-          <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
-            {ringkasan.terhitung} dari {ringkasan.total}
-          </div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${ringkasan.persenTerhitung}%` }} />
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">{ringkasan.persenTerhitung}% kartu punya HPP</div>
-        </div>
-
-        <div className="bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">Production</div>
-          <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{ringkasan.production} kartu</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {ringkasan.productionTerhitung === ringkasan.production
-              ? 'Semuanya sudah terhitung'
-              : `${ringkasan.productionTerhitung} sudah terhitung`}
-          </div>
-        </div>
-
-        <div className="bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">White Label</div>
-          <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
-            {ringkasan.whiteLabelTerhitung} dari {ringkasan.whiteLabel}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">Sudah terhitung</div>
-        </div>
-      </section>
-
-      <section aria-label="Tabel HPP dan harga jual" className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex flex-wrap items-center gap-2 border-b p-3">
-          <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input
-              value={cari}
-              onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari produk atau SKU…"
-              aria-label="Cari produk atau SKU"
-              className="h-9 pl-9"
-            />
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button type="button" variant="outline" size="sm" className="h-9 gap-2">
-                  <Filter className="h-4 w-4" aria-hidden="true" />
-                  Filter
-                  {jumlahFilterAktif > 0 && (
-                    <Badge className="h-5 min-w-5 px-1 tabular-nums">{jumlahFilterAktif}</Badge>
-                  )}
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Saring daftar
-                </DropdownMenuLabel>
-              </DropdownMenuGroup>
-              {(
-                [
-                  { dimensi: 'sumber', label: 'Sumber', pilihan: ['Production', 'White Label'], aktif: filterSumber },
-                  { dimensi: 'status', label: 'Status', pilihan: ['Terhitung', 'Tertahan'], aktif: filterStatus },
-                ] as const
-              ).map((grup) => (
-                <DropdownMenuSub key={grup.dimensi}>
-                  <DropdownMenuSubTrigger>
-                    {grup.label}
-                    {grup.aktif.length > 0 && (
-                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                        {grup.aktif.length}
-                      </span>
-                    )}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {grup.pilihan.map((pilihan) => (
-                      <DropdownMenuCheckboxItem
-                        key={pilihan}
-                        checked={grup.aktif.includes(pilihan)}
-                        onCheckedChange={() => toggleFilter(grup.dimensi, pilihan)}
-                      >
-                        {pilihan}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              ))}
-              {jumlahFilterAktif > 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      onClick={() => {
-                        setFilterSumber([]);
-                        setFilterStatus([]);
-                      }}
-                      className="justify-center font-medium"
-                    >
-                      <ListFilter className="h-4 w-4" aria-hidden="true" />
-                      Bersihkan semua filter
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button type="button" variant="outline" size="sm" className="h-9">
-                  Kolom
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="text-xs text-muted-foreground">
-                  Kolom tampil
-                </DropdownMenuLabel>
-              </DropdownMenuGroup>
-              {KOLOM_HARGA.map((kolom) => (
-                <DropdownMenuCheckboxItem
-                  key={kolom.kunci}
-                  checked={kolomTampil[kolom.kunci]}
-                  onCheckedChange={(checked) =>
-                    setKolomTampil((sebelumnya) => ({
-                      ...sebelumnya,
-                      [kolom.kunci]: checked === true,
-                    }))
-                  }
-                >
-                  {kolom.label}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Button type="button" variant="outline" size="sm" className="h-9" onClick={exportCsv}>
-            <Download aria-hidden="true" />
-            Export
-          </Button>
-        </div>
-
-        <div className="max-h-[calc(100vh-360px)] min-h-80 overflow-auto">
-          <Table style={{ minWidth: 360 + jumlahKolomTampil * 130 }}>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="sticky top-0 z-10 bg-card px-4">{tombolUrut('Produk', 'produk')}</TableHead>
-                {kolomTampil.sumber && (
-                  <TableHead className="sticky top-0 z-10 bg-card px-4">Sumber</TableHead>
-                )}
-                {kolomTampil.pcs && (
-                  <TableHead className="sticky top-0 z-10 bg-card px-4 text-right">Pcs</TableHead>
-                )}
-                {kolomTampil.hpp && (
-                  <TableHead className="sticky top-0 z-10 bg-card px-4 text-right">{tombolUrut('HPP / pcs', 'hpp')}</TableHead>
-                )}
-                {kolomTampil.hargaJual && (
-                  <TableHead className="sticky top-0 z-10 bg-card px-4 text-right">{tombolUrut('Harga Jual', 'hargaJual')}</TableHead>
-                )}
-                {kolomTampil.perubahan && (
-                  <TableHead className="sticky top-0 z-10 bg-card px-4 text-right">Perubahan HPP</TableHead>
-                )}
-                {kolomTampil.status && (
-                  <TableHead className="sticky top-0 z-10 bg-card px-4">{tombolUrut('Status', 'status')}</TableHead>
-                )}
-                <TableHead className="sticky top-0 z-10 bg-card px-2" aria-label="Detail" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {tampil.map((r) => {
-              const delta = deltaTerbaru(r);
-              return (
-                <TableRow key={r.id} onClick={() => setDipilih(r)} className="cursor-pointer">
-                  <TableCell className="px-4 py-3 whitespace-normal">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDipilih(r);
-                      }}
-                      aria-label={`Buka detail HPP ${r.produk}`}
-                      className="block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="block font-medium text-foreground">{r.produk}</span>
-                      <span className="mt-0.5 block font-mono text-xs text-muted-foreground">
-                        {r.sku} · Batch {r.batch}
-                      </span>
-                    </button>
-                    {r.status === 'Tertahan' && r.keterangan && (
-                      <div className="mt-1 max-w-sm text-xs text-amber-700 dark:text-amber-300">
-                        {r.keterangan}
-                      </div>
-                    )}
-                  </TableCell>
-                  {kolomTampil.sumber && (
-                    <TableCell className="px-4 py-3">
-                      <Badge variant="outline">{r.sumber}</Badge>
-                    </TableCell>
-                  )}
-                {kolomTampil.pcs && (
-                      <TableCell className="px-4 py-3 text-right tabular-nums">{r.pcs.toLocaleString('id-ID')}</TableCell>
-                    )}
-                    {kolomTampil.hpp && (
-                      <TableCell className={cn('px-4 py-3 text-right font-medium tabular-nums', r.hpp === null && 'text-muted-foreground')}>
-                        {r.hpp === null ? '—' : rupiah(r.hpp)}
-                      </TableCell>
-                    )}
-                    {kolomTampil.hargaJual && (
-                      <TableCell className={cn('px-4 py-3 text-right font-medium tabular-nums', r.hargaJual === null && 'text-muted-foreground')}>
-                        {r.hargaJual === null ? '—' : rupiah(r.hargaJual)}
-                      </TableCell>
-                    )}
-                    {kolomTampil.perubahan && (
-                      <TableCell className="px-4 py-3 text-right">
-                        {delta === null ? (
-                          <span className="text-muted-foreground" title="Belum ada riwayat pembanding">—</span>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              'tabular-nums',
-                              delta >= 0
-                                ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200'
-                                : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-                            )}
-                          >
-                            {delta >= 0 ? '+' : '−'}
-                            {Math.abs(delta).toFixed(1).replace('.', ',')}%
-                          </Badge>
-                        )}
-                      </TableCell>
-                    )}
-                    {kolomTampil.status && (
-                      <TableCell className="px-4 py-3">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            r.status === 'Terhitung'
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
-                              : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200'
-                          )}
-                        >
-                          {r.status}
-                        </Badge>
-                      </TableCell>
-                    )}
-                  <TableCell className="px-2 py-3 text-muted-foreground">
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </TableCell>
-                </TableRow>
-                );
-              })}
-              {tampil.length === 0 && (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={2 + jumlahKolomTampil} className="px-4 py-12 text-center whitespace-normal">
-                    <div className="font-medium">Tidak ada hasil</div>
-                    <div className="mt-1 text-sm text-muted-foreground">
-                      Coba ubah kata pencariannya.
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="flex flex-wrap justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground">
-          <span>Menampilkan {tampil.length} dari {baris.length} kartu</span>
-          <span>Klik baris untuk melihat perhitungan dan riwayat</span>
-        </div>
-      </section>
-
+      <BannerPratinjau modul="HPP & Harga Jual" jumlahKolom={kolom.length} />
+      <TabelPratinjau
+        rows={baris}
+        columns={kolom}
+        searchFields={cariHarga}
+        searchPlaceholder="Cari produk atau SKU…"
+        itemLabel="hasil HPP"
+        rowKey={(r) => r.id}
+        onRowClick={setDipilih}
+      />
       <PopupHarga baris={dipilih} onTutup={() => setDipilih(null)} />
     </div>
   );

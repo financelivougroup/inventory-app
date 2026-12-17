@@ -117,7 +117,6 @@ function createApp(options = {}) {
   app.use('/api/currencies', require('./features/currency/backend/routes'));
   app.use('/api/register-produk', require('./features/register-produk/backend/routes'));
   app.use('/api/fulfillment', require('./features/fulfillment/backend/routes'));
-  app.use('/api/master-data', require('./features/master-data/backend/routes'));
   app.use('/api', require('./routes/api'));
 
   // Authentication routes (handles login/register/logout)

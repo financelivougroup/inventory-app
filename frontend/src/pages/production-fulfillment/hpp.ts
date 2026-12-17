@@ -296,7 +296,7 @@ export function hppProduksi(
 /**
  * Bagian shipment yang dipakai rumus HPP.
  *
- * Ditulis sebagai bentuk terpisah, bukan `BarisShipmentContoh` dari `data-shipment-contoh.ts`:
+ * Ditulis sebagai bentuk terpisah, bukan `BarisHpp` dari `HppPratinjau.tsx`:
  * berkas itu mengimpor fungsi ini, jadi bentuknya harus di sini —
  * kalau dibalik, baru ada lingkaran.
  */
